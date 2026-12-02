@@ -1333,17 +1333,18 @@ with tab4:
         
         with col_chart:
             small_title("Change by fund")
-            df_chart = df_day.sort_values("Change (₹)", ascending=True)
-            vals = df_chart["Change (₹)"]
+            df_chart = df_day.sort_values("Change (₹)", ascending=True).reset_index(drop=True)
+            vals = df_chart["Change (₹)"].astype(float)
+            n = len(df_chart)
             lo, hi = min(float(vals.min()), 0.0), max(float(vals.max()), 0.0)
             span = (hi - lo) or 1.0
+            names = [_short(x, 18) for x in df_chart["Fund"]]
         
             fig = go.Figure(go.Bar(
                 x=vals,
-                y=[_short(n, 20) for n in df_chart["Fund"]],          # was 30
+                y=list(range(n)),                       # numeric rows; names drawn as annotations
                 orientation="h",
                 marker=dict(color=["#2ecc71" if v >= 0 else "#e74c3c" for v in vals]),
-                # two short lines instead of one long line
                 text=[f"{_compact(v)}<br>{p:+.2f}%" for v, p in zip(vals, df_chart["NAV %"])],
                 textposition="outside",
                 cliponaxis=False,
@@ -1356,24 +1357,40 @@ with tab4:
                     "NAV change: %{customdata[2]:+.2f}%<extra></extra>"
                 ),
             ))
+        
+            # Names sit right next to the zero line:
+            # green rows -> left of the axis (right-aligned)
+            # red rows   -> right of the axis (left-aligned)
+            for i, (name, v) in enumerate(zip(names, vals)):
+                is_pos = v >= 0
+                fig.add_annotation(
+                    xref="x", yref="y",
+                    x=0, y=i,
+                    xshift=-6 if is_pos else 6,
+                    text=name, showarrow=False,
+                    xanchor="right" if is_pos else "left",
+                    yanchor="middle",
+                    font=dict(size=11, color="#e0e0e0"),
+                )
+        
             fig.update_layout(
-                height=max(320, len(df_chart) * 46 + 90),             # taller rows for 2-line labels
-                margin=dict(l=0, r=10, t=10, b=40),
+                height=max(320, n * 46 + 90),
+                margin=dict(l=4, r=4, t=10, b=40),
                 xaxis=dict(
                     title="Change in value (₹)",
-                    range=[lo - span * (0.55 if lo < 0 else 0.02),
-                           hi + span * (0.55 if hi > 0 else 0.02)],
+                    # pad both sides so names and value labels never collide with bars
+                    range=[lo - span * 0.55, hi + span * 0.55],
                     zeroline=True, zerolinecolor="#555", zerolinewidth=1.5,
                     tickformat=",.0f", showgrid=True, gridcolor="rgba(255,255,255,0.05)",
-                    fixedrange=True,                                   # stop touch-drag hijacking page scroll
+                    fixedrange=True,                    # stop touch-drag hijacking page scroll
                 ),
-                yaxis=dict(automargin=True, tickfont=dict(size=11), fixedrange=True),
+                yaxis=dict(visible=False, fixedrange=True, range=[-0.6, n - 0.4]),
                 plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)",
                 font=dict(color="#e0e0e0", family="Space Grotesk"),
                 showlegend=False,
             )
             st.plotly_chart(fig, use_container_width=True,
-                            config={"displayModeBar": False})          # removes modebar overlap
+                            config={"displayModeBar": False})
 
         with col_tbl:
             small_title(f"All {len(df_day)} funds")
