@@ -1338,7 +1338,8 @@ with tab4:
             n = len(df_chart)
             lo, hi = min(float(vals.min()), 0.0), max(float(vals.max()), 0.0)
             span = (hi - lo) or 1.0
-            names = [_short(x, 18) for x in df_chart["Fund"]]
+            #names = [_short(x, 18) for x in df_chart["Fund"]]
+            names = list(df_chart["Fund"])
         
             fig = go.Figure(go.Bar(
                 x=vals,
