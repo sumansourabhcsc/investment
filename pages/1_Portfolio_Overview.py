@@ -940,7 +940,7 @@ def render_daily_tab():
             fig_dd,
             use_container_width=True,
             config={
-                "displayModeBar": False,
+                "displayModeBar": "hover",
                 "displaylogo": False
             }
         )
