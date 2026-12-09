@@ -1021,7 +1021,7 @@ def render_daily_tab():
             fig_monthly,
             use_container_width=True,
             config={
-                "displayModeBar": "hover",
+                "displayModeBar": False,
                 "displaylogo": False
             }
         )
