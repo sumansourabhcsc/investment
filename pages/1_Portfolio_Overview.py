@@ -945,37 +945,88 @@ def render_daily_tab():
             }
         )
 
+    
     with col_heat:
         small_title("Monthly P&L (₹, all history)")
+    
+        # Aggregate daily changes into monthly P&L
         monthly_pnl = (
-            full.assign(Year=full["Date"].dt.year, Month=full["Date"].dt.month)
-                .groupby(["Year", "Month"])["OneDayChange"].sum()
-                .unstack("Month").reindex(columns=range(1, 13))
+            full.assign(Month=full["Date"].dt.to_period("M"))
+                .groupby("Month")["OneDayChange"]
+                .sum()
+                .sort_index()
         )
-        z    = monthly_pnl.to_numpy(dtype=float)
-        text = [["" if pd.isna(v) else _compact_inr(v) for v in row] for row in z]
-        fig_heat = go.Figure(go.Heatmap(
-            z=z, x=MONTH_NAMES, y=[str(y) for y in monthly_pnl.index],
-            text=text, texttemplate="%{text}", textfont=dict(size=11),
-            colorscale=DIVERGING, zmid=0, showscale=False, xgap=3, ygap=3,
-            hoverongaps=False,
-            hovertemplate="<b>%{y} %{x}</b><br>P&L: ₹%{z:+,.0f}<extra></extra>",
+    
+        # Convert month periods to timestamps
+        x_dates = monthly_pnl.index.to_timestamp()
+        y_values = monthly_pnl.values
+    
+        # Green for profit, red for loss
+        bar_colors = [
+            "#16A34A" if v >= 0 else "#E24B4A"
+            for v in y_values
+        ]
+    
+        fig_monthly = go.Figure()
+    
+        fig_monthly.add_trace(go.Bar(
+            x=x_dates,
+            y=y_values,
+            marker=dict(
+                color=bar_colors,
+                line=dict(width=0)
+            ),
+            hovertemplate=(
+                "<b>%{x|%B %Y}</b><br>"
+                "Monthly P&L: ₹%{y:,.0f}"
+                "<extra></extra>"
+            ),
         ))
-        fig_heat.update_layout(
-            paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-            font=dict(color="rgba(255,255,255,0.7)", family="Space Grotesk"),
-            height=max(200, len(monthly_pnl) * 48 + 70), margin=dict(t=10, b=10, l=10, r=10),
-            yaxis=dict(type="category", autorange="reversed"),
-            xaxis=dict(side="top"),
+    
+        fig_monthly.update_layout(
+            paper_bgcolor="rgba(0,0,0,0)",
+            plot_bgcolor="rgba(0,0,0,0)",
+    
+            font=dict(
+                color="rgba(255,255,255,0.7)",
+                family="Space Grotesk"
+            ),
+    
+            height=340,
+            margin=dict(t=15, b=35, l=15, r=15),
+    
+            showlegend=False,
+            bargap=0.25,
+    
+            xaxis=dict(
+                showgrid=False,
+                zeroline=False,
+                tickformat="%b\n%Y",
+                dtick="M3",
+                tickfont=dict(size=10),
+            ),
+    
+            yaxis=dict(
+                title=None,
+                showgrid=True,
+                gridcolor="rgba(255,255,255,0.06)",
+                zeroline=True,
+                zerolinecolor="rgba(255,255,255,0.3)",
+                tickprefix="₹",
+                tickformat="~s",
+            ),
         )
-        st.plotly_chart(fig_heat, 
-                use_container_width=True,
-                config={
-                "displayModeBar": False,
+    
+        st.plotly_chart(
+            fig_monthly,
+            use_container_width=True,
+            config={
+                "displayModeBar": "hover",
                 "displaylogo": False
-                }
+            }
         )
-
+    
+    
     # ── Data table + download ────────────────────────────────────────
     st.markdown("<div style='height:6px'></div>", unsafe_allow_html=True)
     with st.expander(f"Daily data table · {len(chart_df)} days in view", expanded=False):
