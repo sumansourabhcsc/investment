@@ -968,7 +968,13 @@ def render_daily_tab():
             yaxis=dict(type="category", autorange="reversed"),
             xaxis=dict(side="top"),
         )
-        st.plotly_chart(fig_heat, use_container_width=True)
+        st.plotly_chart(fig_heat, 
+                use_container_width=True,
+                config={
+                "displayModeBar": False,
+                "displaylogo": False
+                }
+        )
 
     # ── Data table + download ────────────────────────────────────────
     st.markdown("<div style='height:6px'></div>", unsafe_allow_html=True)
