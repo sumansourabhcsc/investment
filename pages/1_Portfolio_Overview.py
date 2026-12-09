@@ -915,7 +915,15 @@ def render_daily_tab():
     fig_perf.update_yaxes(showgrid=True, gridcolor="rgba(255,255,255,0.05)",
                           zeroline=False, tickprefix="₹", secondary_y=False)
     fig_perf.update_yaxes(showgrid=False, zeroline=False, tickprefix="₹", secondary_y=True)
-    st.plotly_chart(fig_perf, use_container_width=True)
+    st.plotly_chart(fig_perf, 
+                    use_container_width=True,
+                    config={
+                            "displayModeBar": False,
+                            "displaylogo": False
+                    }
+                        
+                        
+    )
 
     # ── Drawdown + monthly P&L heatmap ───────────────────────────────
     col_dd, col_heat = st.columns(2, gap="large")
