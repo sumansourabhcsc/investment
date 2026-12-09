@@ -981,7 +981,6 @@ def render_daily_tab():
     with col_heat:
         small_title("Monthly P&L (₹, all history)")
     
-        # Aggregate daily changes into monthly P&L
         monthly_pnl = (
             full.assign(Month=full["Date"].dt.to_period("M"))
                 .groupby("Month")["OneDayChange"]
@@ -989,75 +988,111 @@ def render_daily_tab():
                 .sort_index()
         )
     
-        # Convert month periods to timestamps
-        x_dates = monthly_pnl.index.to_timestamp()
+        x_dates  = monthly_pnl.index.to_timestamp()
         y_values = monthly_pnl.values
+        cum_pnl  = monthly_pnl.cumsum().values
+        prev_chg = monthly_pnl.diff().fillna(0).values
     
-        # Green for profit, red for loss
-        bar_colors = [
-            "#16A34A" if v >= 0 else "#E24B4A"
-            for v in y_values
-        ]
+        bar_colors = ["#16A34A" if v >= 0 else "#E24B4A" for v in y_values]
+    
+        show_cum = st.toggle("Show cumulative P&L", value=True, key="monthly_cum_toggle")
     
         fig_monthly = go.Figure()
     
         fig_monthly.add_trace(go.Bar(
             x=x_dates,
             y=y_values,
-            marker=dict(
-                color=bar_colors,
-                line=dict(width=0)
-            ),
+            marker=dict(color=bar_colors, line=dict(width=0)),
+            text=y_values,
+            texttemplate="₹%{text:.3s}",
+            textposition="outside",
+            cliponaxis=False,
+            textfont=dict(size=11, color="rgba(255,255,255,0.8)"),
+            customdata=list(zip(cum_pnl, prev_chg)),
             hovertemplate=(
                 "<b>%{x|%B %Y}</b><br>"
-                "Monthly P&L: ₹%{y:,.0f}"
+                "Monthly P&L: ₹%{y:,.0f}<br>"
+                "Cumulative: ₹%{customdata[0]:,.0f}<br>"
+                "vs previous month: ₹%{customdata[1]:+,.0f}"
                 "<extra></extra>"
             ),
+            selected=dict(marker=dict(opacity=1)),
+            unselected=dict(marker=dict(opacity=0.35)),
+            name="Monthly P&L",
         ))
+    
+        if show_cum:
+            fig_monthly.add_trace(go.Scatter(
+                x=x_dates,
+                y=cum_pnl,
+                mode="lines+markers",
+                line=dict(color="#4FC3F7", width=2),
+                marker=dict(size=6),
+                hovertemplate="Cumulative: ₹%{y:,.0f}<extra></extra>",
+                name="Cumulative P&L",
+            ))
     
         fig_monthly.update_layout(
             paper_bgcolor="rgba(0,0,0,0)",
             plot_bgcolor="rgba(0,0,0,0)",
-    
-            font=dict(
-                color="rgba(255,255,255,0.7)",
-                family="Space Grotesk"
-            ),
-    
-            height=340,
-            margin=dict(t=15, b=35, l=15, r=15),
-    
-            showlegend=False,
+            font=dict(color="rgba(255,255,255,0.7)", family="Space Grotesk"),
+            height=360,
+            margin=dict(t=25, b=35, l=15, r=15),
+            showlegend=show_cum,
+            legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0,
+                        bgcolor="rgba(0,0,0,0)", font=dict(size=11)),
             bargap=0.25,
-    
+            hovermode="x",
+            hoverlabel=dict(bgcolor="#0F1629", font_size=12,
+                            font_family="Space Grotesk"),
             xaxis=dict(
-                showgrid=False,
-                zeroline=False,
+                showgrid=False, zeroline=False,
                 tickformat="%b\n%Y",
-                dtick="M3",
+                tickmode="array",
+                tickvals=x_dates,            # one label per bar
                 tickfont=dict(size=10),
             ),
-    
             yaxis=dict(
-                title=None,
-                showgrid=True,
+                title=None, showgrid=True,
                 gridcolor="rgba(255,255,255,0.06)",
-                zeroline=True,
-                zerolinecolor="rgba(255,255,255,0.3)",
-                tickprefix="₹",
-                tickformat="~s",
+                zeroline=True, zerolinecolor="rgba(255,255,255,0.3)",
+                tickprefix="₹", tickformat="~s",
             ),
         )
     
-        st.plotly_chart(
+        event = st.plotly_chart(
             fig_monthly,
             use_container_width=True,
-            config={
-                "displayModeBar": False,
-                "displaylogo": False
-            }
+            key="monthly_pnl_chart",
+            on_select="rerun",
+            selection_mode="points",
+            config={"displayModeBar": False, "displaylogo": False},
         )
     
+        # --- Drill-down: click a bar to see that month's daily changes ---
+        picked = [p for p in event.selection.points if p.get("curve_number", 0) == 0]
+        if picked:
+            month = monthly_pnl.index[picked[0]["point_index"]]
+            daily = full[full["Date"].dt.to_period("M") == month]
+    
+            d_colors = ["#16A34A" if v >= 0 else "#E24B4A" for v in daily["OneDayChange"]]
+            fig_daily = go.Figure(go.Bar(
+                x=daily["Date"], y=daily["OneDayChange"],
+                marker=dict(color=d_colors, line=dict(width=0)),
+                hovertemplate="<b>%{x|%d %b %Y}</b><br>₹%{y:,.0f}<extra></extra>",
+            ))
+            fig_daily.update_layout(
+                paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+                font=dict(color="rgba(255,255,255,0.7)", family="Space Grotesk"),
+                height=220, margin=dict(t=10, b=30, l=15, r=15),
+                showlegend=False, bargap=0.3,
+                xaxis=dict(showgrid=False, tickformat="%d"),
+                yaxis=dict(showgrid=True, gridcolor="rgba(255,255,255,0.06)",
+                           tickprefix="₹", tickformat="~s"),
+            )
+            small_title(f"Daily changes · {month.strftime('%B %Y')}")
+            st.plotly_chart(fig_daily, use_container_width=True,
+                            config={"displayModeBar": False, "displaylogo": False})
     
     # ── Data table + download ────────────────────────────────────────
     st.markdown("<div style='height:6px'></div>", unsafe_allow_html=True)
