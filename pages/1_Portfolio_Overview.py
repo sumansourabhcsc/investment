@@ -880,27 +880,47 @@ def render_daily_tab():
     st.markdown("<div style='height:14px'></div>", unsafe_allow_html=True)
     small_title("Portfolio performance · daily change & total value")
     bar_colors = [SUCCESS if x >= 0 else DANGER for x in chg]
-
+    
     fig_perf = make_subplots(specs=[[{"secondary_y": True}]])
+    
+    # --- Daily change (left axis) ---
     fig_perf.add_trace(go.Bar(
         x=chart_df["Date"], y=chg,
         name="Daily Change (₹)", marker_color=bar_colors, marker_line_width=0, opacity=0.75,
         hovertemplate="<b>%{x|%d %b %Y}</b><br>Daily Change: ₹%{y:,.2f}<extra></extra>"
     ), secondary_y=False)
+    
+    # --- Total value (right axis) ---
     fig_perf.add_trace(go.Scatter(
         x=chart_df["Date"], y=chart_df["TotalValue"],
         name="Total Value (₹)", mode="lines",
         line=dict(color="#4FC3F7", width=2.5),
         fill="tozeroy", fillcolor="rgba(79,139,249,0.06)",
+        connectgaps=True,   # remove this if you want the missing days to show as gaps
         hovertemplate="<b>%{x|%d %b %Y}</b><br>Value: ₹%{y:,.0f}<extra></extra>"
     ), secondary_y=True)
+    
+    # --- Optional invested-amount line (right axis) ---
+    sec_series = [chart_df["TotalValue"]]
     if show_inv and inv_col:
         fig_perf.add_trace(go.Scatter(
             x=chart_df["Date"], y=chart_df[inv_col],
             name=f"{inv_col} (₹)", mode="lines",
             line=dict(color="#EF9F27", width=2, dash="dot"),
+            connectgaps=True,
             hovertemplate="<b>%{x|%d %b %Y}</b><br>" + inv_col + ": ₹%{y:,.0f}<extra></extra>"
         ), secondary_y=True)
+        sec_series.append(chart_df[inv_col])
+    
+    # --- Right axis range from the data, so the line is not squashed ---
+    lo = min(s.min() for s in sec_series)   # pandas min/max skip NaN
+    hi = max(s.max() for s in sec_series)
+    if pd.notna(lo) and pd.notna(hi) and hi > lo:
+        pad = (hi - lo) * 0.08
+        sec_range = [lo - pad, hi + pad]
+    else:
+        sec_range = None                    # fall back to autorange
+    
     fig_perf.update_layout(
         paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(15,22,41,0.6)",
         font=dict(color="rgba(255,255,255,0.6)", family="Space Grotesk"),
@@ -912,19 +932,23 @@ def render_daily_tab():
         bargap=0.3,
         xaxis=dict(showgrid=False, zeroline=False),
     )
-    fig_perf.update_yaxes(showgrid=True, gridcolor="rgba(255,255,255,0.05)",
-                          zeroline=False, tickprefix="₹", secondary_y=False)
-    fig_perf.update_yaxes(showgrid=False, zeroline=False, tickprefix="₹", secondary_y=True)
-    st.plotly_chart(fig_perf, 
-                    use_container_width=True,
-                    config={
-                            "displayModeBar": False,
-                            "displaylogo": False
-                    }
-                        
-                        
+    
+    fig_perf.update_yaxes(
+        showgrid=True, gridcolor="rgba(255,255,255,0.05)",
+        zeroline=False, tickprefix="₹", secondary_y=False
     )
-
+    fig_perf.update_yaxes(
+        showgrid=False, zeroline=False,
+        tickprefix="₹", tickformat=".3s",   # 8.05M style labels
+        range=sec_range,
+        secondary_y=True
+    )
+    
+    st.plotly_chart(
+        fig_perf,
+        use_container_width=True,
+        config={"displayModeBar": False, "displaylogo": False}
+    )
     # ── Drawdown + monthly P&L heatmap ───────────────────────────────
     col_dd, col_heat = st.columns(2, gap="large")
 
