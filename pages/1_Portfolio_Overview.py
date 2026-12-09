@@ -936,7 +936,13 @@ def render_daily_tab():
             yaxis=dict(showgrid=True, gridcolor="rgba(255,255,255,0.05)",
                        zeroline=False, ticksuffix="%"),
         )
-        st.plotly_chart(fig_dd, use_container_width=True)
+        st.plotly_chart(
+            fig_dd,
+            use_container_width=True,
+            config={
+                "displayModeBar": False
+            }
+        )
 
     with col_heat:
         small_title("Monthly P&L (₹, all history)")
