@@ -1186,5 +1186,11 @@
     "nifty": 25722.45,
     "sensex": 83968.37,
     "source": "yf_5m"
+  },
+  {
+    "date": "2026-12-11",
+    "nifty": 25921.8,
+    "sensex": 84623.69,
+    "source": "nse/yf_5m"
   }
 ]
