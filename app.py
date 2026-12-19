@@ -218,12 +218,18 @@ div[class*="st-key-navcard_"] .stButton > button {
 # ─────────────────────────────────────────────
 # Config
 # ─────────────────────────────────────────────
+# WORKFLOWS = [
+#     {"name": "Fetch NAV Daily",     "file": "fetch_nav_daily.yml",         "num": "01"},
+#     {"name": "Portfolio Overview",  "file": "update_fund_snapshots.yml",   "num": "02"},
+#     {"name": "Individual Funds",    "file": "update_portfolio_daily.yml",  "num": "03"},
+#     {"name": "capture_market_close",    "file": "capture_market_close.yml",    "num": "04"},
+# ]
 WORKFLOWS = [
-    {"name": "Fetch NAV Daily",     "file": "fetch_nav_daily.yml",         "num": "01"},
-    {"name": "Portfolio Overview",  "file": "update_fund_snapshots.yml",   "num": "02"},
-    {"name": "Individual Funds",    "file": "update_portfolio_daily.yml",  "num": "03"},
-    {"name": "capture_market_close",    "file": "capture_market_close.yml",    "num": "04"},
+    {"name": "NAV → Snapshots → Portfolio", "file": "nav_pipeline.yml", "num": "01"},
 ]
+
+
+
 
 PAGES = [
     {"num": "01", "name": "Portfolio Overview", "description": "Overall fund snapshot",
@@ -565,31 +571,16 @@ with col_btn2:
     nav_clicked = st.button("📥  Fetch NAV History", type="primary", use_container_width=True)
 
 if clicked:
-    overall_success = True
-    with st.status("Running pipeline…", expanded=True) as status:
-        for i, wf in enumerate(WORKFLOWS):
-            with st.spinner(f"[ {wf['num']} ] Triggering {wf['name']} ..."):
-                result = trigger_workflow(wf["file"])
-
-            if result["success"]:
-                st.success(f"**{wf['num']} · {wf['name']}** → {result['message']}")
-            else:
-                st.error(f"**{wf['num']} · {wf['name']}** → {result['message']}")
-                st.error(f"⛔ Pipeline halted at step {wf['num']}")
-                overall_success = False
-                break
-
-            if i < len(WORKFLOWS) - 1:
-                countdown = st.empty()
-                for remaining in range(DELAY_SECONDS, 0, -1):
-                    countdown.info(f"⏱  Next step in **{remaining}s** ...")
-                    time.sleep(1)
-                countdown.empty()
-
-        if overall_success:
-            status.update(label=f"All {len(WORKFLOWS)} pipeline steps triggered", state="complete")
+    with st.status("Triggering pipeline…", expanded=True) as status:
+        result = trigger_workflow("nav_pipeline.yml")
+        if result["success"]:
+            st.success("**Pipeline triggered** → NAV fetch, fund snapshots, then portfolio summary run in order on GitHub.")
+            st.info("⏱ Takes ~2–5 min. Refresh the dashboard (↻ Refresh Portfolio) once the run finishes.")
+            status.update(label="Pipeline triggered", state="complete")
         else:
-            status.update(label="Pipeline stopped early — check errors", state="error")
+            st.error(result["message"])
+            status.update(label="Trigger failed", state="error")
+
 
 if nav_clicked:
     with st.status("Fetching NAV history…", expanded=True) as status:
