@@ -1,0 +1,55 @@
+name: NAV pipeline
+
+permissions:
+  contents: write
+
+on:
+  schedule:
+    - cron: "35 4 * * *"
+    - cron: "35 8 * * *"
+    - cron: "35 12 * * *"
+    - cron: "35 15 * * *"
+    - cron: "39 21 * * *"
+    - cron: "35 23 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: nav-pipeline
+  cancel-in-progress: false
+
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: 1. Fetch AMFI NAV
+        run: python utils/fetch_nav_all.py
+
+      - name: 2. Fund daily snapshots
+        run: python scripts/update_fund_daily_snapshots.py
+
+      - name: 3. Portfolio daily summary
+        run: python scripts/update_portfolio_daily.py
+
+      - name: Commit and push
+        if: always()
+        run: |
+          git config --global user.name "github-actions"
+          git config --global user.email "github-actions@github.com"
+          git add data/nav_all_latest.csv mutualfund/ data/portfolio_daily.csv
+          git commit -m "NAV pipeline update" || echo "No changes to commit"
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push origin main && exit 0
+            sleep $((i * 5))
+          done
+          exit 1
