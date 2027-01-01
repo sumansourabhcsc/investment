@@ -1270,5 +1270,11 @@
     "nifty": 25309.9,
     "sensex": 82115.31,
     "source": "nse/yf_5m"
+  },
+  {
+    "date": "2027-01-01",
+    "nifty": 25275.5,
+    "sensex": 82228.83,
+    "source": "nse/yf_5m"
   }
 ]
